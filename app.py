@@ -30,8 +30,29 @@ def muat_model():
     # Pakai model hasil training jika tersedia, jika belum jatuh ke mode demo dengan VGG16 + ImageNet
     global model, class_names, model_mode
     import tensorflow as tf
+    import urllib.request  # Modul bawaan Python untuk mengunduh file
 
-    if os.path.exists(config.MODEL_PATH) and os.path.exists(config.CLASS_INDEX_PATH):
+    # Pastikan folder tempat model akan ditaruh sudah dibuat
+    os.makedirs(os.path.dirname(config.MODEL_PATH), exist_ok=True)
+
+    # Tautan langsung ke file model asli 184 MB yang disimpan di penyimpanan cloud (misal: Google Drive publik / Hugging Face)
+    URL_MODEL_ASLI = "https://drive.google.com/file/d/1Hoq3Uf9-VjLzrj0bYQe5RP_SPxQ9g4Nd/view?usp=sharing"
+
+    # Jalankan pengecekan jika file model terdeteksi di server Railway
+    if os.path.exists(config.MODEL_PATH):
+        ukuran_file = os.path.getsize(config.MODEL_PATH)
+        # File pointer Git LFS biasanya sangat kecil (hanya sekitar 130 byte)
+        if ukuran_file < 102400:  # Jika ukuran kurang dari 100 KB, berarti ini file pointer palsu
+            print(f"[INFO] File terdeteksi sebagai pointer Git LFS ({ukuran_file} bytes). Mengunduh model asli 184 MB...")
+            try:
+                # Unduh file asli dari cloud dan timpa file pointer LFS tersebut
+                urllib.request.urlretrieve(URL_MODEL_ASLI, config.MODEL_PATH)
+                print("[INFO] Sukses mengunduh dan menimpa model asli!")
+            except Exception as e:
+                print(f"[ERROR] Gagal mengunduh model dari cloud: {e}")
+
+    # Setelah proses pengecekan/unduhan selesai, jalankan pemuatan model seperti biasa
+    if os.path.exists(config.MODEL_PATH) and os.path.getsize(config.MODEL_PATH) > 102400 and os.path.exists(config.CLASS_INDEX_PATH):
         model = tf.keras.models.load_model(config.MODEL_PATH)
         with open(config.CLASS_INDEX_PATH, "r", encoding="utf-8") as f:
             index_to_class = json.load(f)
@@ -39,7 +60,7 @@ def muat_model():
         model_mode = "terlatih"
         print(f"[INFO] Model batik dimuat. Kelas: {class_names}")
     else:
-        print("[PERINGATAN] Model batik belum ditemukan, aplikasi berjalan dalam mode demo.")
+        print("[PERINGATAN] Model asli tidak ditemukan atau gagal dimuat, menggunakan mode demo.")
         from tensorflow.keras.applications import VGG16
 
         model = VGG16(weights="imagenet", include_top=True)
