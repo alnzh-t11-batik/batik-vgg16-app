@@ -5,25 +5,22 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install dependensi sistem, GIT, dan GIT-LFS
+# Install dependensi sistem dan curl (git & git-lfs dihapus karena sudah tidak diperlukan)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libgl1 \
-    git \
-    git-lfs \
-    && git lfs install \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements dulu agar layer cache Docker lebih optimal
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy seluruh source code aplikasi (termasuk pointer LFS)
+# Copy seluruh source code aplikasi (termasuk file pointer LFS)
 COPY . .
 
-# PENTING: Paksa git-lfs untuk mengunduh file asli 186 MB dari GitHub
-# Perintah ini akan menimpa file pointer dengan file batik_vgg16_model.h5 yang asli
-RUN git lfs pull
+# PENTING: Unduh file model 186 MB asli langsung dari server media GitHub dan timpa file pointernya
+RUN curl -L -o model/batik_vgg16_model.h5 https://media.githubusercontent.com/media/alnzh-t11-batik/batik-vgg16-app/main/model/batik_vgg16_model.h5
 
 # Port yang dipakai gunicorn saat container berjalan
 EXPOSE 5000
